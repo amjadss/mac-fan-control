@@ -45,23 +45,29 @@ ls /sys/devices/platform/applesmc.768/fan1_input && echo "مدعوم"
 التطبيق كله في **حزمة واحدة**: `dist/mac-fan-control_1.0.0_all.deb`. تثبيتها يجلب تلقائيًا كل ما تحتاجه
 (mbpfan ومكتبات الواجهة) من مستودعات النظام، فيلزم اتصال بالإنترنت.
 
-### الطريقة الأولى: سكربت التثبيت
+### الطريقة الأولى: سكربت التثبيت (الموصى بها)
 
-انسخ مجلد المشروع إلى الجهاز، ثم من داخله:
+نزّل المشروع من GitHub وشغّل سكربت التثبيت:
 
 ```bash
+git clone https://github.com/amjadss/mac-fan-control.git
+cd mac-fan-control
 sudo bash install.sh
 ```
 
 السكربت يتأكد أن الجهاز مدعوم، ثم يثبت الحزمة ومتطلباتها.
+إذا لم يكن `git` مثبتًا: `sudo apt install git`.
 
 ### الطريقة الثانية: الحزمة مباشرة
 
-إذا كان معك ملف `.deb` فقط:
+نزّل ملف الحزمة فقط وثبّته:
 
 ```bash
+wget https://github.com/amjadss/mac-fan-control/raw/main/dist/mac-fan-control_1.0.0_all.deb
 sudo apt install ./mac-fan-control_1.0.0_all.deb
 ```
+
+هذه الطريقة لا تفحص توافق الجهاز قبل التثبيت؛ افحصه أولًا بالأمر المذكور في قسم "الأجهزة المدعومة".
 
 ### بعد التثبيت
 
@@ -89,11 +95,13 @@ sudo apt install ./mac-fan-control_1.0.0_all.deb
 
 ## الإزالة
 
+من داخل مجلد المشروع:
+
 ```bash
 sudo bash uninstall.sh
 ```
 
-أو مباشرة:
+أو مباشرة من أي مكان:
 
 ```bash
 sudo apt remove mac-fan-control
