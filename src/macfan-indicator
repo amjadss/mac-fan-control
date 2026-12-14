@@ -1,0 +1,143 @@
+#!/usr/bin/python3
+"""macfan-indicator - top bar indicator for Mac Fan Control: CPU temperature, GPU temperature and fan speed.
+
+The readout is drawn as a small two-line image (like Macs Fan Control on macOS) instead of a long text label.
+"""
+import fcntl
+import os
+import subprocess
+import sys
+
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), "/usr/share/mac-fan-control"]
+
+import cairo
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("AyatanaAppIndicator3", "0.1")
+from gi.repository import AyatanaAppIndicator3 as AppIndicator, GLib, Gtk
+
+import macfan_common as mc
+from macfan_common import _
+
+FONT, SIZE, HEIGHT = "Ubuntu Sans", 10.5, 24          # two text lines inside the top bar's height
+BASELINES = (10, 21)
+
+
+def short(t):
+    return f"{t:.0f}°" if t is not None else "–"
+
+
+def _prep(ctx):
+    ctx.select_font_face(FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    ctx.set_font_size(SIZE)
+    opts = cairo.FontOptions()
+    opts.set_antialias(cairo.ANTIALIAS_GRAY)
+    opts.set_hint_style(cairo.HINT_STYLE_FULL)
+    opts.set_hint_metrics(cairo.HINT_METRICS_ON)
+    ctx.set_font_options(opts)
+
+
+def render_readout(path, cpu, gpu, rpm, scale=1):
+    """Draws   CPU 58°  6200
+               GPU 52°   RPM   as a transparent PNG with light text. Returns the image width."""
+    rows = (("CPU", short(cpu), str(rpm)), ("GPU", short(gpu), "RPM"))
+    probe = cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1))
+    _prep(probe)
+
+    def w(text):
+        return probe.text_extents(text).x_advance
+
+    w_tag = max(w(r[0]) for r in rows)
+    w_val = max(w("100°"), max(w(r[1]) for r in rows))
+    w_rpm = max(w("6200"), max(w(r[2]) for r in rows))
+    pad, gap_small, gap = 3, 4, 9
+    width = int(round(pad + w_tag + gap_small + w_val + gap + w_rpm + pad))
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, width * scale, HEIGHT * scale)
+    ctx = cairo.Context(surface)
+    ctx.scale(scale, scale)
+    _prep(ctx)
+    x_val_right = pad + w_tag + gap_small + w_val
+    x_rpm_right = width - pad
+    for (tag, val, right), y in zip(rows, BASELINES):
+        ctx.set_source_rgba(1, 1, 1, 0.62)
+        ctx.move_to(pad, y)
+        ctx.show_text(tag)
+        ctx.set_source_rgba(1, 1, 1, 1)
+        ctx.move_to(x_val_right - w(val), y)
+        ctx.show_text(val)
+        ctx.set_source_rgba(1, 1, 1, 1 if right.isdigit() else 0.62)
+        ctx.move_to(x_rpm_right - w(right), y)
+        ctx.show_text(right)
+    surface.write_to_png(path)
+    return width
+
+
+class Indicator:
+    def __init__(self):
+        self.dir = os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "macfan-indicator")
+        os.makedirs(self.dir, exist_ok=True)
+        self.flip = 0
+        self.shown = None
+        self.ind = AppIndicator.Indicator.new("macfan-indicator", "macfan-control", AppIndicator.IndicatorCategory.HARDWARE)
+        self.ind.set_title("Mac Fan Control")
+        self.ind.set_status(AppIndicator.IndicatorStatus.ACTIVE)
+        menu = Gtk.Menu()
+        self.items = {}
+        for key in ("cpu", "gpu", "fans", "mode"):
+            item = Gtk.MenuItem(label="")
+            item.set_sensitive(False)
+            menu.append(item)
+            self.items[key] = item
+        menu.append(Gtk.SeparatorMenuItem())
+        self.items["open"] = Gtk.MenuItem(label="")
+        self.items["open"].connect("activate", lambda *_a: subprocess.Popen([mc.APP], start_new_session=True))
+        menu.append(self.items["open"])
+        self.items["quit"] = Gtk.MenuItem(label="")
+        self.items["quit"].connect("activate", lambda *_a: Gtk.main_quit())
+        menu.append(self.items["quit"])
+        menu.show_all()
+        self.ind.set_menu(menu)
+        self.update()
+        GLib.timeout_add_seconds(3, self.update)
+
+    def update(self):
+        mc.reload_language()                               # follow a language change made in the app
+        cpu, gpu, fan_list = mc.cpu_temp(), mc.gpu_temp(), mc.get_fans()
+        rpm = max((f["rpm"] for f in fan_list), default=0)
+        rpm = int(round(rpm / 10.0) * 10)                  # steadier display
+        reading = (short(cpu), short(gpu), rpm)
+        if reading != self.shown:
+            # the top bar only reloads an image when its file name changes, so alternate between two files
+            self.flip ^= 1
+            path = os.path.join(self.dir, f"readout-{self.flip}.png")
+            try:
+                render_readout(path, cpu, gpu, rpm)
+                self.ind.set_icon_full(path, f"CPU {reading[0]}, GPU {reading[1]}, {rpm} RPM")
+                self.shown = reading
+            except Exception as e:                         # never let a drawing problem kill the indicator
+                print("readout failed:", e, file=sys.stderr)
+        self.items["cpu"].set_label(_("CPU: {t}").format(t=mc.degrees(cpu)))
+        self.items["gpu"].set_label(_("GPU: {t}").format(t=mc.degrees(gpu)))
+        self.items["fans"].set_label(_("Fans: {list}").format(
+            list="،  ".join(f"{f['label']} {_('{rpm} RPM').format(rpm=f['rpm'])}" for f in fan_list) if mc.is_rtl()
+            else ",  ".join(f"{f['label']} {f['rpm']} RPM" for f in fan_list)))
+        self.items["mode"].set_label(_("Mode: {mode}").format(mode=mc.describe(mc.get_state())))
+        self.items["open"].set_label(_("Open Mac Fan Control"))
+        self.items["quit"].set_label(_("Hide this indicator"))
+        return True
+
+
+def main():
+    lock = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), "macfan-indicator.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        sys.exit(0)        # already running
+    if not mc.has_smc() or not mc.get_fans():
+        sys.exit(0)        # not a supported Mac: stay out of the way
+    Indicator()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

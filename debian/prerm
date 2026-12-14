@@ -1,0 +1,15 @@
+#!/bin/sh
+# Runs before the package's files are removed.
+set -e
+
+if [ "$1" = "remove" ]; then
+    # Hand the fans back to the Mac and stop both control services.
+    if [ -d /sys/devices/platform/applesmc.768 ]; then
+        /usr/sbin/macfan-helper auto >/dev/null 2>&1 || true
+    fi
+    systemctl disable --now macfan-fixed.service 2>/dev/null || true
+    pkill -f 'bin/macfan-indicator' 2>/dev/null || true
+    pkill -f 'bin/macfan-control' 2>/dev/null || true
+fi
+
+exit 0

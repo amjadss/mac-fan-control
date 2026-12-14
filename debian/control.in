@@ -1,0 +1,18 @@
+Package: mac-fan-control
+Version: @VERSION@
+Section: utils
+Priority: optional
+Architecture: all
+Installed-Size: @SIZE@
+Maintainer: Amjad Alsulaimani <noreply@localhost>
+Depends: python3 (>= 3.10), python3-gi, python3-cairo, gir1.2-gtk-4.0 (>= 4.12), gir1.2-adw-1 (>= 1.4), gir1.2-gtk-3.0, gir1.2-ayatanaappindicator3-0.1, mbpfan, pkexec | policykit-1, systemd
+Recommends: gnome-shell-extension-appindicator | gnome-shell-extension-ubuntu-appindicators | plasma-workspace
+Description: Fan control and temperature monitor for Intel Macs running Linux
+ Mac Fan Control shows the fans and temperature sensors of an Intel Mac and
+ lets you choose how the fans are driven: automatically by the Mac, at a
+ constant speed, or following the CPU temperature (through mbpfan).
+ .
+ It includes a top bar indicator with the CPU temperature, the GPU
+ temperature and the fan speed, and an English and Arabic interface.
+ .
+ Requires the applesmc kernel driver (Intel Macs). Not for Apple Silicon.

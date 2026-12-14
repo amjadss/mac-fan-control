@@ -1,0 +1,13 @@
+[Unit]
+Description=Mac Fan Control - constant fan speed
+ConditionPathExists=/sys/devices/platform/applesmc.768
+Conflicts=mbpfan.service
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/macfan-fixed
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

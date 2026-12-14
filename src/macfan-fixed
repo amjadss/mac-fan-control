@@ -1,0 +1,89 @@
+#!/usr/bin/python3
+"""macfan-fixed - holds the fans at the constant speed chosen in Mac Fan Control.
+
+Safety: if the CPU reaches 90 C the fans go to full speed until it is back under 78 C, then the chosen speed resumes.
+On exit the fans are handed back to the Mac (automatic).
+"""
+import glob, json, re, signal, sys, time
+
+SMC = "/sys/devices/platform/applesmc.768"
+STATE = "/etc/macfan-control.json"
+HOT, COOL = 90, 78
+
+
+def fans():
+    return sorted(int(re.search(r"fan(\d+)_input$", p).group(1)) for p in glob.glob(SMC + "/fan*_input"))
+
+
+def rd(path):
+    with open(path) as f:
+        return int(f.read().strip())
+
+
+def wr(n, key, value):
+    with open(f"{SMC}/fan{n}_{key}", "w") as f:
+        f.write(str(int(value)))
+
+
+def cpu_temp():
+    best = None
+    for name in glob.glob("/sys/class/hwmon/hwmon*/name"):
+        try:
+            if open(name).read().strip() != "coretemp":
+                continue
+        except OSError:
+            continue
+        for p in glob.glob(name[:-4] + "temp*_input"):
+            try:
+                t = rd(p) / 1000
+            except (OSError, ValueError):
+                continue
+            best = t if best is None else max(best, t)
+    if best is None:                 # no coretemp driver: fall back to the Mac's own CPU sensors
+        for label in glob.glob(SMC + "/temp*_label"):
+            try:
+                if open(label).read().strip() in ("TC0D", "TC0P", "TC0H"):
+                    t = rd(label[:-6] + "_input") / 1000
+                    if t > 0:
+                        best = t if best is None else max(best, t)
+            except (OSError, ValueError):
+                continue
+    return best
+
+
+def release(*_):
+    for n in fans():
+        try:
+            wr(n, "manual", 0)
+        except OSError:
+            pass
+    sys.exit(0)
+
+
+def main():
+    signal.signal(signal.SIGTERM, release)
+    signal.signal(signal.SIGINT, release)
+    hot = False
+    while True:
+        try:
+            rpm = int(json.load(open(STATE)).get("rpm", 0))
+        except (OSError, ValueError):
+            rpm = 0
+        t = cpu_temp()
+        if t is None or t >= HOT:      # unknown temperature is treated as hot
+            hot = True
+        elif t <= COOL:
+            hot = False
+        for n in fans():
+            try:
+                lo, hi = rd(f"{SMC}/fan{n}_min"), rd(f"{SMC}/fan{n}_max")
+                target = hi if hot or rpm <= 0 else max(lo, min(hi, rpm))
+                wr(n, "manual", 1)          # rewritten every cycle: the SMC drops it after sleep
+                wr(n, "output", target)
+            except OSError:
+                pass
+        time.sleep(2)
+
+
+if __name__ == "__main__":
+    main()

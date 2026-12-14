@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Mac Fan Control
+Name[ar]=التحكم بمراوح الماك
+Comment=Monitor temperatures and control the fans of this Mac
+Comment[ar]=مراقبة درجات الحرارة والتحكم بمراوح هذا الماك
+Exec=/usr/bin/macfan-control
+Icon=macfan-control
+Terminal=false
+Categories=System;Monitor;
+Keywords=fan;temperature;sensors;mbpfan;cooling;
+Keywords[ar]=مروحة;حرارة;حساسات;تبريد;
+StartupWMClass=local.macfan.Control

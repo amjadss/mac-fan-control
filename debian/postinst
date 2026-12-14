@@ -1,0 +1,22 @@
+#!/bin/sh
+# Runs after the package's files are in place.
+set -e
+
+if [ "$1" = "configure" ]; then
+    systemctl daemon-reload 2>/dev/null || true
+    gtk-update-icon-cache -q /usr/share/icons/hicolor 2>/dev/null || true
+    update-desktop-database -q /usr/share/applications 2>/dev/null || true
+
+    if [ -d /sys/devices/platform/applesmc.768 ]; then
+        # First install: fans follow the CPU temperature (60/69/86 C). Upgrade: the saved mode is applied again.
+        /usr/sbin/macfan-helper restore >/dev/null 2>&1 || \
+            echo "Mac Fan Control: could not apply the fan mode now; open the app to set it."
+    else
+        # Not a Mac with the applesmc driver: do not leave mbpfan failing in the background.
+        systemctl disable --now mbpfan.service 2>/dev/null || true
+        echo "Mac Fan Control: the Apple SMC driver (applesmc) was not found on this computer."
+        echo "Mac Fan Control: the app is installed but there are no fans it can control here."
+    fi
+fi
+
+exit 0

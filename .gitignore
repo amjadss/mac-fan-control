@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+
+# Local test files
+test-state.json
+
+# Editor and OS clutter
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

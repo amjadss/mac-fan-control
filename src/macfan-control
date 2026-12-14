@@ -1,0 +1,339 @@
+#!/usr/bin/python3
+"""Mac Fan Control - a GTK front end for the fans of an Intel Mac running Linux (applesmc + mbpfan)."""
+import os
+import sys
+
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), "/usr/share/mac-fan-control"]
+
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gio, GLib, Gtk
+
+import macfan_common as mc
+from macfan_common import _
+
+
+def heading(text):
+    lbl = Gtk.Label(label=text, xalign=0)
+    lbl.add_css_class("heading")
+    return lbl
+
+
+def rpm_step(value):
+    return int(round(value / 50) * 50)
+
+
+class CustomDialog(Adw.Window):
+    """The 'Custom...' dialog: a constant RPM value, or three temperatures the fans follow."""
+
+    def __init__(self, parent, state, fans, on_apply):
+        super().__init__(transient_for=parent, modal=True, title=_("Fan control"), resizable=False)
+        self.on_apply = on_apply
+        lo = max(f["min"] for f in fans)
+        hi = min(f["max"] for f in fans)
+
+        view = Adw.ToolbarView()
+        bar = Adw.HeaderBar(show_end_title_buttons=False, show_start_title_buttons=False)
+        cancel = Gtk.Button(label=_("Cancel"))
+        cancel.connect("clicked", lambda *_a: self.close())
+        ok = Gtk.Button(label=_("OK"))
+        ok.add_css_class("suggested-action")
+        ok.connect("clicked", self.apply)
+        bar.pack_start(cancel)
+        bar.pack_end(ok)
+        view.add_top_bar(bar)
+        self.set_content(view)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10,
+                      margin_top=18, margin_bottom=22, margin_start=22, margin_end=22)
+        view.set_content(box)
+
+        self.rb_const = Gtk.CheckButton(label=_("Constant RPM value"))
+        self.rb_sensor = Gtk.CheckButton(label=_("Sensor-based value (CPU temperature)"), group=self.rb_const)
+
+        # --- constant speed ---
+        self.const_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, margin_start=28)
+        self.rpm_label = Gtk.Label(xalign=0)
+        self.rpm_label.add_css_class("title-3")
+        self.scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, lo, hi, 50)
+        self.scale.set_draw_value(False)
+        self.scale.set_size_request(300, -1)
+        self.scale.add_mark(lo, Gtk.PositionType.BOTTOM, str(lo))
+        self.scale.add_mark(hi, Gtk.PositionType.BOTTOM, str(hi))
+        self.scale.connect("value-changed", self.show_rpm)
+        default_rpm = lo + (hi - lo) // 3
+        self.scale.set_value(state.get("rpm", default_rpm) if state.get("mode") == "fixed" else default_rpm)
+        self.show_rpm()
+        note = Gtk.Label(label=_("Safety: if the CPU reaches 90 °C the fans go to\nfull speed until it cools down."), xalign=0)
+        note.add_css_class("dim-label")
+        note.add_css_class("caption")
+        for w in (self.rpm_label, self.scale, note):
+            self.const_box.append(w)
+
+        # --- three temperatures ---
+        self.sensor_box = Gtk.Grid(column_spacing=12, row_spacing=8, margin_start=28)
+        in_sensor = state.get("mode") == "sensor"
+        low0 = state.get("low", 60) if in_sensor else 60
+        max0 = state.get("max", 86) if in_sensor else 86
+        mid0 = (state.get("mid") if in_sensor else None) or low0 + max(3, round((max0 - low0) / 3))
+        self.spin_low = Gtk.SpinButton.new_with_range(40, 80, 1)
+        self.spin_mid = Gtk.SpinButton.new_with_range(42, 90, 1)
+        self.spin_max = Gtk.SpinButton.new_with_range(50, 95, 1)
+        self.spin_low.set_value(low0)
+        self.spin_mid.set_value(mid0)
+        self.spin_max.set_value(max0)
+        rows = (
+            (_("Low temperature (°C)"), _("Below this the fans stay at minimum speed"), self.spin_low),
+            (_("Medium temperature (°C)"), _("Above this the fans start speeding up"), self.spin_mid),
+            (_("High temperature (°C)"), _("At this the fans run at full speed"), self.spin_max),
+        )
+        for i, (title, sub, spin) in enumerate(rows):
+            texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1, hexpand=True, valign=Gtk.Align.CENTER)
+            t = Gtk.Label(label=title, xalign=0)
+            d = Gtk.Label(label=sub, xalign=0)
+            d.add_css_class("dim-label")
+            d.add_css_class("caption")
+            texts.append(t)
+            texts.append(d)
+            spin.set_valign(Gtk.Align.CENTER)
+            self.sensor_box.attach(texts, 0, i, 1, 1)
+            self.sensor_box.attach(spin, 1, i, 1, 1)
+
+        for w in (self.rb_const, self.const_box, Gtk.Separator(margin_top=6, margin_bottom=6), self.rb_sensor, self.sensor_box):
+            box.append(w)
+
+        self.rb_const.connect("toggled", self.sync)
+        self.rb_sensor.connect("toggled", self.sync)
+        (self.rb_sensor if in_sensor else self.rb_const).set_active(True)
+        self.sync()
+
+    def show_rpm(self, *_a):
+        self.rpm_label.set_label(_("{rpm} RPM").format(rpm=rpm_step(self.scale.get_value())))
+
+    def keep_gap(self, *_a):
+        """Makes the three values consistent (low < medium < high with sensible gaps) before applying."""
+        low = self.spin_low.get_value()
+        high = max(self.spin_max.get_value(), low + 10)
+        mid = min(max(self.spin_mid.get_value(), low + 2), high - 5)
+        self.spin_max.set_value(high)
+        self.spin_mid.set_value(mid)
+
+    def sync(self, *_a):
+        const = self.rb_const.get_active()      # read one button only: the other one of the pair updates later
+        self.const_box.set_sensitive(const)
+        self.sensor_box.set_sensitive(not const)
+
+    def apply(self, *_a):
+        if self.rb_const.get_active():
+            self.on_apply("fixed", str(rpm_step(self.scale.get_value())))
+        else:
+            for spin in (self.spin_low, self.spin_mid, self.spin_max):
+                spin.update()                   # take a number that was typed but not confirmed with Enter
+            self.keep_gap()
+            self.on_apply("sensor", str(int(self.spin_low.get_value())), str(int(self.spin_mid.get_value())),
+                          str(int(self.spin_max.get_value())))
+        self.close()
+
+
+class Window(Adw.ApplicationWindow):
+    def __init__(self, app):
+        Gtk.Widget.set_default_direction(Gtk.TextDirection.RTL if mc.is_rtl() else Gtk.TextDirection.LTR)
+        super().__init__(application=app, title=_("Mac Fan Control"), default_width=900, default_height=560)
+        self.busy = False
+        self.fan_rows = {}
+        self.temp_rows = []
+        self.temp_names = None
+        self.timer = 0
+
+        view = Adw.ToolbarView()
+        header = Adw.HeaderBar()
+        header.pack_end(self.build_menu())
+        view.add_top_bar(header)
+        self.toasts = Adw.ToastOverlay()
+        view.set_content(self.toasts)
+        self.set_content(view)
+        self.connect("close-request", self.on_close)
+
+        if not mc.has_smc() or not mc.get_fans():
+            self.toasts.set_child(Adw.StatusPage(
+                icon_name="dialog-warning-symbolic", title=_("No Mac fans found"),
+                description=_("The Apple SMC driver (applesmc) is not loaded on this computer.")))
+            return
+
+        root = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=24,
+                       margin_top=18, margin_bottom=18, margin_start=18, margin_end=18)
+        self.toasts.set_child(root)
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, hexpand=True)
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        right.set_size_request(330, -1)
+        root.append(left)
+        root.append(right)
+
+        left.append(heading(_("Fans")))
+        fan_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        fan_list.add_css_class("boxed-list")
+        left.append(fan_list)
+        for f in mc.get_fans():
+            row = Adw.ActionRow(title=f["label"], subtitle=_("Min {min} · Max {max} RPM").format(min=f["min"], max=f["max"]))
+            bar = Gtk.LevelBar(min_value=0, max_value=max(1, f["max"] - f["min"]), valign=Gtk.Align.CENTER)
+            bar.set_size_request(150, -1)
+            for name in ("low", "high", "full"):
+                bar.remove_offset_value(name)
+            rpm = Gtk.Label(xalign=1, width_chars=11)
+            rpm.add_css_class("numeric")
+            rpm.add_css_class("title-4")
+            row.add_suffix(bar)
+            row.add_suffix(rpm)
+            fan_list.append(row)
+            self.fan_rows[f["n"]] = (bar, rpm)
+
+        left.append(heading(_("Control")))
+        ctl_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE)
+        ctl_list.add_css_class("boxed-list")
+        left.append(ctl_list)
+        self.ctl_row = Adw.ActionRow(title=_("All fans"))
+        buttons = Gtk.Box(spacing=0, valign=Gtk.Align.CENTER)
+        buttons.add_css_class("linked")
+        self.btn_auto = Gtk.Button(label=_("Auto"))
+        self.btn_custom = Gtk.Button(label=_("Custom…"))
+        self.btn_auto.connect("clicked", self.on_auto)
+        self.btn_custom.connect("clicked", self.on_custom)
+        buttons.append(self.btn_auto)
+        buttons.append(self.btn_custom)
+        self.spinner = Gtk.Spinner(valign=Gtk.Align.CENTER)
+        self.ctl_row.add_suffix(self.spinner)
+        self.ctl_row.add_suffix(buttons)
+        ctl_list.append(self.ctl_row)
+        hint = Gtk.Label(xalign=0, wrap=True, label=_(
+            "Auto: the Mac decides.  Custom: a constant speed, or a curve that follows the CPU temperature."))
+        hint.add_css_class("dim-label")
+        hint.add_css_class("caption")
+        left.append(hint)
+
+        right.append(heading(_("Temperature sensors")))
+        scroller = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.temp_list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, valign=Gtk.Align.START)
+        self.temp_list.add_css_class("boxed-list")
+        scroller.set_child(self.temp_list)
+        right.append(scroller)
+
+        self.refresh()
+        self.timer = GLib.timeout_add_seconds(2, self.refresh)
+
+    # ---- menu (language) --------------------------------------------------
+    def build_menu(self):
+        action = Gio.SimpleAction.new_stateful("language", GLib.VariantType.new("s"),
+                                               GLib.Variant("s", mc.language_preference()))
+        action.connect("activate", self.on_language)
+        self.add_action(action)
+        langs = Gio.Menu()
+        for code, name in mc.LANGUAGES:
+            langs.append(_(name), f"win.language::{code}")
+        menu = Gio.Menu()
+        menu.append_section(_("Language"), langs)
+        return Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=_("Main menu"))
+
+    def on_language(self, action, value):
+        if value.get_string() == mc.language_preference():
+            return
+        action.set_state(value)
+        mc.set_language(value.get_string())
+        GLib.idle_add(self.get_application().rebuild)        # rebuild the window in the new language
+
+    def on_close(self, *_a):
+        if self.timer:
+            GLib.source_remove(self.timer)
+            self.timer = 0
+        return False
+
+    # ---- periodic refresh -------------------------------------------------
+    def refresh(self):
+        for f in mc.get_fans():
+            if f["n"] in self.fan_rows:
+                bar, rpm = self.fan_rows[f["n"]]
+                bar.set_value(max(0, min(f["max"] - f["min"], f["rpm"] - f["min"])))
+                rpm.set_label(_("{rpm} RPM").format(rpm=f["rpm"]))
+        temps = mc.get_temps()
+        names = [n for n, _t in temps]
+        if names != self.temp_names:
+            self.temp_list.remove_all()
+            self.temp_rows = []
+            for name in names:
+                row = Adw.ActionRow(title=name)
+                val = Gtk.Label(xalign=1, width_chars=6)
+                val.add_css_class("numeric")
+                row.add_suffix(val)
+                self.temp_list.append(row)
+                self.temp_rows.append(val)
+            self.temp_names = names
+        for val, (_n, t) in zip(self.temp_rows, temps):
+            val.set_label(mc.degrees(t))
+            for cls, on in (("error", t >= 90), ("warning", 80 <= t < 90)):
+                (val.add_css_class if on else val.remove_css_class)(cls)
+        if not self.busy:
+            self.show_state()
+        return True
+
+    def show_state(self):
+        state = mc.get_state()
+        self.ctl_row.set_subtitle(mc.describe(state))
+        is_auto = state.get("mode", "auto") == "auto"
+        for btn, active in ((self.btn_auto, is_auto), (self.btn_custom, not is_auto)):
+            (btn.add_css_class if active else btn.remove_css_class)("suggested-action")
+
+    # ---- actions ----------------------------------------------------------
+    def on_auto(self, *_a):
+        if mc.get_state().get("mode", "auto") != "auto":
+            self.run_helper("auto")
+
+    def on_custom(self, *_a):
+        CustomDialog(self, mc.get_state(), mc.get_fans(), self.run_helper).present()
+
+    def run_helper(self, *args):
+        if self.busy:
+            return
+        argv = [mc.HELPER, *args] if mc.TESTING else ["pkexec", mc.HELPER, *args]
+        try:
+            proc = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE)
+        except GLib.Error as e:
+            self.toasts.add_toast(Adw.Toast(title=_("Could not start the helper: {msg}").format(msg=e.message)))
+            return
+        self.busy = True
+        self.spinner.start()
+        proc.communicate_utf8_async(None, None, self.on_done)
+
+    def on_done(self, proc, result):
+        self.busy = False
+        self.spinner.stop()
+        try:
+            _ok, _out, err = proc.communicate_utf8_finish(result)
+            if proc.get_exit_status() != 0:
+                lines = (err or "").strip().splitlines()
+                self.toasts.add_toast(Adw.Toast(title=lines[-1] if lines else _("The change was not applied")))
+            else:
+                self.toasts.add_toast(Adw.Toast(title=mc.describe(mc.get_state()), timeout=2))
+        except GLib.Error as e:
+            self.toasts.add_toast(Adw.Toast(title=e.message))
+        self.show_state()
+
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id="local.macfan.Control", flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+
+    def do_activate(self):
+        win = self.props.active_window or Window(self)
+        win.present()
+
+    def rebuild(self):
+        old = self.props.active_window
+        new = Window(self)
+        new.present()
+        if old:
+            old.close()
+        return False
+
+
+if __name__ == "__main__":
+    sys.exit(App().run(sys.argv))

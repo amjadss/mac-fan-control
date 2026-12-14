@@ -1,0 +1,166 @@
+#!/usr/bin/python3
+"""macfan-helper - privileged backend for Mac Fan Control (run as root, normally through pkexec).
+
+  macfan-helper auto            fans controlled by the Mac itself (SMC)
+  macfan-helper sensor LOW MEDIUM HIGH
+                                fans follow CPU temperature via mbpfan, in C: minimum speed below LOW,
+                                speeding up above MEDIUM, full speed at HIGH (MEDIUM may be left out)
+  macfan-helper fixed RPM       constant fan speed (with an overheat safety, see macfan-fixed)
+  macfan-helper restore         apply the saved mode again (first install: follow CPU temperature, 60/69/86 C)
+  macfan-helper status          print the current mode as JSON
+
+Every argument is validated and clamped to the fans' own limits; nothing else can be changed through this tool.
+"""
+import glob, json, os, re, subprocess, sys
+
+DRY = os.geteuid() != 0 and os.environ.get("MACFAN_DRYRUN") == "1"   # testing only, never honoured as root
+SMC = "/sys/devices/platform/applesmc.768"
+STATE = os.environ.get("MACFAN_STATE", "/etc/macfan-control.json") if DRY else "/etc/macfan-control.json"
+MBPFAN_CONF = "/etc/mbpfan.conf"
+
+
+def die(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def fans():
+    return sorted(int(re.search(r"fan(\d+)_input$", p).group(1)) for p in glob.glob(SMC + "/fan*_input"))
+
+
+def rd(n, key):
+    with open(f"{SMC}/fan{n}_{key}") as f:
+        return int(f.read().strip())
+
+
+def wr(n, key, value):
+    if DRY:
+        print(f"[dry-run] fan{n}_{key} <- {int(value)}")
+        return
+    with open(f"{SMC}/fan{n}_{key}", "w") as f:
+        f.write(str(int(value)))
+
+
+def systemctl(*args):
+    if DRY:
+        print("[dry-run] systemctl", *args)
+        return
+    subprocess.run(["systemctl", *args], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def save_state(state):
+    tmp = STATE + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(state, f)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, STATE)
+
+
+def load_state():
+    try:
+        with open(STATE) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {"mode": "auto"}
+
+
+def as_int(text, what):
+    if not re.fullmatch(r"\d{1,5}", text or ""):
+        die(f"{what} must be a whole number")
+    return int(text)
+
+
+def mode_auto():
+    systemctl("disable", "--now", "mbpfan.service")
+    systemctl("disable", "--now", "macfan-fixed.service")
+    for n in fans():
+        wr(n, "manual", 0)
+    save_state({"mode": "auto"})
+
+
+def mode_sensor(low, mid, high_limit):
+    if not 40 <= low <= 80:
+        die("low temperature must be between 40 and 80 C")
+    if not low + 10 <= high_limit <= 95:
+        die("high temperature must be at least 10 C above the low temperature and at most 95 C")
+    if mid is None:
+        mid = low + max(3, round((high_limit - low) / 3))
+    if not low + 2 <= mid <= high_limit - 5:
+        die("medium temperature must be at least 2 C above low and at least 5 C below high")
+    conf = (
+        "# Written by macfan-helper (Mac Fan Control). Edit through the app.\n"
+        "[general]\n"
+        f"low_temp = {low}\n"
+        f"high_temp = {mid}\n"
+        f"max_temp = {high_limit}\n"
+        "polling_interval = 1\n"
+    )
+    if DRY:
+        print("[dry-run] would write", MBPFAN_CONF)
+        print(conf, end="")
+    else:
+        if os.path.exists(MBPFAN_CONF) and not os.path.exists(MBPFAN_CONF + ".orig"):
+            os.replace(MBPFAN_CONF, MBPFAN_CONF + ".orig")
+        with open(MBPFAN_CONF, "w") as f:
+            f.write(conf)
+    systemctl("disable", "--now", "macfan-fixed.service")
+    save_state({"mode": "sensor", "low": low, "mid": mid, "max": high_limit})
+    systemctl("enable", "mbpfan.service")
+    systemctl("restart", "mbpfan.service")
+
+
+def mode_fixed(rpm):
+    ns = fans()
+    if not ns:
+        die("no fans found")
+    lo = max(rd(n, "min") for n in ns)
+    hi = min(rd(n, "max") for n in ns)
+    rpm = max(lo, min(hi, rpm))
+    systemctl("disable", "--now", "mbpfan.service")
+    save_state({"mode": "fixed", "rpm": rpm})
+    systemctl("enable", "macfan-fixed.service")
+    systemctl("restart", "macfan-fixed.service")
+
+
+def mode_restore():
+    if not os.path.exists(STATE):
+        mode_sensor(60, 69, 86)
+        return
+    state = load_state()
+    try:
+        if state.get("mode") == "fixed":
+            mode_fixed(int(state["rpm"]))
+        elif state.get("mode") == "sensor":
+            mode_sensor(int(state["low"]), int(state["mid"]) if state.get("mid") else None, int(state["max"]))
+        else:
+            mode_auto()
+    except (KeyError, TypeError, ValueError):
+        mode_auto()
+
+
+def main():
+    args = sys.argv[1:]
+    if not os.path.isdir(SMC):
+        die("Apple SMC not found (is this a Mac running the applesmc driver?)")
+    if args == ["status"]:
+        print(json.dumps(load_state()))
+        return
+    if os.geteuid() != 0 and not DRY:
+        die("must run as root")
+    if args == ["auto"]:
+        mode_auto()
+    elif args == ["restore"]:
+        mode_restore()
+    elif len(args) == 3 and args[0] == "sensor":
+        mode_sensor(as_int(args[1], "low temperature"), None, as_int(args[2], "high temperature"))
+    elif len(args) == 4 and args[0] == "sensor":
+        mode_sensor(as_int(args[1], "low temperature"), as_int(args[2], "medium temperature"), as_int(args[3], "high temperature"))
+    elif len(args) == 2 and args[0] == "fixed":
+        mode_fixed(as_int(args[1], "RPM"))
+    else:
+        die("usage: macfan-helper auto | sensor LOW [MEDIUM] HIGH | fixed RPM | restore | status")
+    print(json.dumps(load_state()))
+
+
+if __name__ == "__main__":
+    main()

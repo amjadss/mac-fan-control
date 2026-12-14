@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Mac Fan Control indicator
+Name[ar]=مؤشر التحكم بمراوح الماك
+Comment=Shows CPU and GPU temperature and fan speed in the top bar
+Comment[ar]=يعرض حرارة المعالج وكرت الشاشة وسرعة المراوح في الشريط العلوي
+Exec=/usr/bin/macfan-indicator
+Icon=macfan-control
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

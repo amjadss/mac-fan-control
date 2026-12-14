@@ -1,0 +1,19 @@
+#!/bin/sh
+# Runs before the package's files are unpacked.
+set -e
+
+# An earlier manual (non-package) install lived in /usr/local and /etc/systemd: remove it so it cannot
+# shadow the packaged files. The saved fan mode (/etc/macfan-control.json) is kept.
+if [ -e /usr/local/sbin/macfan-helper ] || [ -e /etc/systemd/system/macfan-fixed.service ]; then
+    systemctl stop macfan-fixed.service 2>/dev/null || true
+    rm -f /usr/local/sbin/macfan-helper /usr/local/sbin/macfan-fixed \
+          /usr/local/bin/macfan-control /usr/local/bin/macfan-indicator \
+          /etc/systemd/system/macfan-fixed.service \
+          /etc/systemd/system/multi-user.target.wants/macfan-fixed.service
+    systemctl daemon-reload 2>/dev/null || true
+fi
+
+# A running indicator would keep using the old program; it starts again at the next login.
+pkill -f 'bin/macfan-indicator' 2>/dev/null || true
+
+exit 0
