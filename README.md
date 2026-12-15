@@ -27,7 +27,7 @@ The idea comes from Macs Fan Control on macOS: a window listing the fans and sen
 
 Arabic interface:
 
-![Arabic interface](docs/main-window-ar.jpg)
+![Arabic interface](docs/main-window-ar.png)
 
 ## Supported computers
 
