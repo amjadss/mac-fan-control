@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Mac Fan Control - a GTK front end for the fans of an Intel Mac running Linux (applesmc + mbpfan)."""
+"""Mac Fan Control for Linux - a GTK front end for the fans of an Intel Mac running Linux (applesmc + mbpfan)."""
 import os
 import sys
 
@@ -139,7 +139,7 @@ class CustomDialog(Adw.Window):
 class Window(Adw.ApplicationWindow):
     def __init__(self, app):
         Gtk.Widget.set_default_direction(Gtk.TextDirection.RTL if mc.is_rtl() else Gtk.TextDirection.LTR)
-        super().__init__(application=app, title=_("Mac Fan Control"), default_width=900, default_height=560)
+        super().__init__(application=app, title=_("Mac Fan Control for Linux"), default_width=900, default_height=560)
         self.busy = False
         self.fan_rows = {}
         self.temp_rows = []

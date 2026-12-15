@@ -1,5 +1,5 @@
 [Unit]
-Description=Mac Fan Control - constant fan speed
+Description=Mac Fan Control for Linux - constant fan speed
 ConditionPathExists=/sys/devices/platform/applesmc.768
 Conflicts=mbpfan.service
 

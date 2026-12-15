@@ -1,4 +1,4 @@
-"""Shared code for the Mac Fan Control app and its top bar indicator.
+"""Shared code for the Mac Fan Control for Linux app and its top bar indicator.
 
 Everything here only reads from the system (no root needed): fans and temperatures from sysfs,
 the current mode from the state file, and the user's language choice.
@@ -8,7 +8,7 @@ import json
 import os
 import re
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 SMC = "/sys/devices/platform/applesmc.768"
 TESTING = os.environ.get("MACFAN_DRYRUN") == "1"          # development only: never touches the real fans
@@ -25,7 +25,7 @@ CONFIG = os.path.join(CONFIG_DIR, "config.json")
 LANGUAGES = (("system", "System default"), ("en", "English"), ("ar", "العربية"))
 
 AR = {
-    "Mac Fan Control": "التحكم بمراوح الماك",
+    "Mac Fan Control for Linux": "التحكم بمراوح الماك على لينكس",
     "Fans": "المراوح",
     "Control": "التحكم",
     "Temperature sensors": "حساسات الحرارة",
@@ -67,7 +67,7 @@ AR = {
     "GPU: {t}": "كرت الشاشة: {t}",
     "Fans: {list}": "المراوح: {list}",
     "Mode: {mode}": "الوضع: {mode}",
-    "Open Mac Fan Control": "فتح التحكم بمراوح الماك",
+    "Open Mac Fan Control for Linux": "فتح التحكم بمراوح الماك",
     "Hide this indicator": "إخفاء هذا المؤشر",
     # fan names reported by the Mac
     "Left side": "الجهة اليسرى",

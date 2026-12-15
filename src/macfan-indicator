@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""macfan-indicator - top bar indicator for Mac Fan Control: CPU temperature, GPU temperature and fan speed.
+"""macfan-indicator - top bar indicator for Mac Fan Control for Linux: CPU temperature, GPU temperature and fan speed.
 
 The readout is drawn as a small two-line image (like Macs Fan Control on macOS) instead of a long text label.
 """
@@ -79,7 +79,7 @@ class Indicator:
         self.flip = 0
         self.shown = None
         self.ind = AppIndicator.Indicator.new("macfan-indicator", "macfan-control", AppIndicator.IndicatorCategory.HARDWARE)
-        self.ind.set_title("Mac Fan Control")
+        self.ind.set_title("Mac Fan Control for Linux")
         self.ind.set_status(AppIndicator.IndicatorStatus.ACTIVE)
         menu = Gtk.Menu()
         self.items = {}
@@ -122,7 +122,7 @@ class Indicator:
             list="،  ".join(f"{f['label']} {_('{rpm} RPM').format(rpm=f['rpm'])}" for f in fan_list) if mc.is_rtl()
             else ",  ".join(f"{f['label']} {f['rpm']} RPM" for f in fan_list)))
         self.items["mode"].set_label(_("Mode: {mode}").format(mode=mc.describe(mc.get_state())))
-        self.items["open"].set_label(_("Open Mac Fan Control"))
+        self.items["open"].set_label(_("Open Mac Fan Control for Linux"))
         self.items["quit"].set_label(_("Hide this indicator"))
         return True
 

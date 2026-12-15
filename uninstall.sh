@@ -1,5 +1,5 @@
 #!/bin/bash
-# Removes Mac Fan Control and hands the fans back to the Mac.
+# Removes Mac Fan Control for Linux and hands the fans back to the Mac.
 #   sudo bash uninstall.sh            remove the app (keeps the saved fan mode for a later reinstall)
 #   sudo bash uninstall.sh --purge    remove the app and its saved settings
 set -e
@@ -12,5 +12,5 @@ else
 fi
 
 echo
-echo "=== Mac Fan Control removed; the fans are controlled by the Mac again ==="
+echo "=== Mac Fan Control for Linux removed; the fans are controlled by the Mac again ==="
 echo "mbpfan (installed as a dependency) is disabled. To remove it too:  sudo apt autoremove"

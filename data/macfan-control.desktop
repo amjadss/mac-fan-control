@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Mac Fan Control
-Name[ar]=التحكم بمراوح الماك
+Name=Mac Fan Control for Linux
+Name[ar]=التحكم بمراوح الماك على لينكس
 Comment=Monitor temperatures and control the fans of this Mac
 Comment[ar]=مراقبة درجات الحرارة والتحكم بمراوح هذا الماك
 Exec=/usr/bin/macfan-control

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""macfan-fixed - holds the fans at the constant speed chosen in Mac Fan Control.
+"""macfan-fixed - holds the fans at the constant speed chosen in Mac Fan Control for Linux.
 
 Safety: if the CPU reaches 90 C the fans go to full speed until it is back under 78 C, then the chosen speed resumes.
 On exit the fans are handed back to the Mac (automatic).

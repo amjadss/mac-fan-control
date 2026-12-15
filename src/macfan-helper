@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""macfan-helper - privileged backend for Mac Fan Control (run as root, normally through pkexec).
+"""macfan-helper - privileged backend for Mac Fan Control for Linux (run as root, normally through pkexec).
 
   macfan-helper auto            fans controlled by the Mac itself (SMC)
   macfan-helper sensor LOW MEDIUM HIGH

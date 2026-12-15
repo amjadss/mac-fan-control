@@ -1,188 +1,193 @@
-# Mac Fan Control — التحكم بمراوح الماك على لينكس
+# Mac Fan Control for Linux
 
-تطبيق لمراقبة درجات الحرارة والتحكم بمراوح أجهزة **Mac بمعالجات Intel** التي تعمل بنظام لينكس.
-فكرته مأخوذة من تطبيق Macs Fan Control على macOS: نافذة تعرض المراوح والحساسات، وزرّان للتحكم
-(تلقائي / مخصص)، ومؤشر صغير في الشريط العلوي.
+**English** | [العربية](README.ar.md)
 
-![النافذة الرئيسية](docs/main-window.png)
+A temperature monitor and fan controller for **Intel Macs running Linux**.
+The idea comes from Macs Fan Control on macOS: a window listing the fans and sensors, two control buttons
+(Auto / Custom), and a small indicator in the top bar.
 
-## المزايا
+![Main window](docs/main-window.png)
 
-- **مراقبة حية:** سرعة كل مروحة مع حدودها الدنيا والقصوى، وكل حساسات الحرارة في الجهاز بأسماء مفهومة
-  (أنوية المعالج، كرت الشاشة، البطارية، مسند اليد، وغيرها).
-- **ثلاثة أوضاع للتحكم:**
-  - **تلقائي:** الماك يتحكم بالمراوح بنفسه، كما في المصنع.
-  - **سرعة ثابتة:** تختار عدد الدورات بمنزلق.
-  - **حسب حرارة المعالج:** تحدد ثلاث درجات (منخفضة، متوسطة، عالية) والمراوح تتبعها.
-- **مؤشر في الشريط العلوي:** حرارة المعالج وكرت الشاشة وسرعة المراوح في سطرين صغيرين.
-- **أمان في السرعة الثابتة:** إذا وصل المعالج 90 °م تدور المراوح بأقصى سرعة حتى يبرد، حتى لو كان التطبيق مغلقًا.
-- **يحفظ اختيارك:** الوضع يبقى بعد إعادة التشغيل وبعد السكون.
-- **واجهة عربية وإنجليزية** مع دعم الاتجاه من اليمين لليسار.
+## Features
 
-| نافذة "مخصص" | المؤشر في الشريط العلوي |
+- **Live monitoring:** the speed of every fan with its minimum and maximum, and all the Mac's temperature sensors
+  with readable names (CPU cores, graphics card, battery, palm rest and more).
+- **Three control modes:**
+  - **Auto:** the Mac drives the fans itself, as it does from the factory.
+  - **Constant RPM:** pick a speed with a slider.
+  - **CPU temperature:** set three temperatures (low, medium, high) and the fans follow them.
+- **Top bar indicator:** CPU temperature, GPU temperature and fan speed in two small lines.
+- **Safety in constant mode:** if the CPU reaches 90 °C the fans go to full speed until it cools down, even when the app is closed.
+- **Remembers your choice:** the mode survives reboots and sleep.
+- **English and Arabic interface**, including right-to-left layout.
+
+| "Custom" dialog | Top bar indicator |
 |---|---|
-| ![نافذة مخصص](docs/custom-dialog.png) | ![المؤشر](docs/indicator.png) |
+| ![Custom dialog](docs/custom-dialog.png) | ![Indicator](docs/indicator.png) |
 
-الواجهة العربية:
+Arabic interface:
 
-![الواجهة العربية](docs/main-window-ar.jpg)
+![Arabic interface](docs/main-window-ar.jpg)
 
-## الأجهزة المدعومة
+## Supported computers
 
-أجهزة Mac بمعالجات Intel التي يدعمها تعريف `applesmc` في لينكس، على Ubuntu 24.04 وما بعده أو ما يشابهه.
-التفاصيل الكاملة، وما جُرّب فعليًا وما هو متوقع فقط، في [COMPATIBILITY.md](COMPATIBILITY.md).
+Intel Macs supported by the Linux `applesmc` driver, on Ubuntu 24.04 or later and similar systems.
+Full details, including what was actually tested and what is only expected to work, are in
+[COMPATIBILITY.md](COMPATIBILITY.md).
 
-فحص سريع لجهازك:
+Quick check for your computer:
 
 ```bash
-ls /sys/devices/platform/applesmc.768/fan1_input && echo "مدعوم"
+ls /sys/devices/platform/applesmc.768/fan1_input && echo "supported"
 ```
 
-غير مدعوم: أجهزة Apple Silicon (M1 وما بعده)، وأجهزة Mac بشريحة T2، والأجهزة غير Mac.
+Not supported: Apple Silicon Macs (M1 and later), Macs with the T2 chip, and non-Mac computers.
 
-## التثبيت
+## Install
 
-التطبيق كله في **حزمة واحدة**: `dist/mac-fan-control_1.0.0_all.deb`. تثبيتها يجلب تلقائيًا كل ما تحتاجه
-(mbpfan ومكتبات الواجهة) من مستودعات النظام، فيلزم اتصال بالإنترنت.
+The whole app is **one package**: `dist/mac-fan-control_1.0.1_all.deb`. Installing it pulls in everything it needs
+(mbpfan and the interface libraries) from your system's repositories, so an internet connection is required.
 
-### الطريقة الأولى: سكربت التثبيت (الموصى بها)
+### Option 1: the install script (recommended)
 
-نزّل المشروع من GitHub وشغّل سكربت التثبيت:
+Download the project from GitHub and run the install script:
 
 ```bash
-git clone https://github.com/amjadss/mac-fan-control.git
-cd mac-fan-control
+git clone https://github.com/amjadss/mac-fan-control-for-linux.git
+cd mac-fan-control-for-linux
 sudo bash install.sh
 ```
 
-السكربت يتأكد أن الجهاز مدعوم، ثم يثبت الحزمة ومتطلباتها.
-إذا لم يكن `git` مثبتًا: `sudo apt install git`.
+The script checks that the computer is supported, then installs the package and its dependencies.
+If `git` is not installed: `sudo apt install git`.
 
-### الطريقة الثانية: الحزمة مباشرة
+### Option 2: the package directly
 
-نزّل ملف الحزمة فقط وثبّته:
+Download only the package file and install it:
 
 ```bash
-wget https://github.com/amjadss/mac-fan-control/raw/main/dist/mac-fan-control_1.0.0_all.deb
-sudo apt install ./mac-fan-control_1.0.0_all.deb
+wget https://github.com/amjadss/mac-fan-control-for-linux/raw/main/dist/mac-fan-control_1.0.1_all.deb
+sudo apt install ./mac-fan-control_1.0.1_all.deb
 ```
 
-هذه الطريقة لا تفحص توافق الجهاز قبل التثبيت؛ افحصه أولًا بالأمر المذكور في قسم "الأجهزة المدعومة".
+This option does not check compatibility first; run the check from "Supported computers" before installing.
 
-### بعد التثبيت
+### After installing
 
-1. افتح **Mac Fan Control** من قائمة التطبيقات.
-2. سجّل الخروج ثم الدخول مرة واحدة ليظهر المؤشر في الشريط العلوي.
+1. Open **Mac Fan Control for Linux** from the applications menu.
+2. Log out and back in once so the indicator appears in the top bar.
 
-الوضع الابتدائي بعد أول تثبيت: المراوح تتبع حرارة المعالج بالدرجات 60 / 69 / 86 °م.
+The starting mode after a first install: the fans follow the CPU temperature at 60 / 69 / 86 °C.
 
-## الاستخدام
+## Usage
 
-- **Auto (تلقائي):** يعيد التحكم للماك.
-- **Custom (مخصص):** يفتح نافذة فيها خياران:
-  - **Constant RPM value:** سرعة ثابتة بين أدنى وأقصى سرعة للمراوح.
-  - **Sensor-based value:** ثلاث درجات حرارة:
-    - **المنخفضة:** تحتها تبقى المراوح على أدنى سرعة.
-    - **المتوسطة:** فوقها تبدأ المراوح بالتسارع.
-    - **العالية:** عندها تدور المراوح بأقصى سرعة.
-- **اللغة:** من زر القائمة (☰) في أعلى النافذة: لغة النظام، English، أو العربية. التغيير فوري، والمؤشر يتبعه خلال ثوانٍ.
-- **المؤشر:** الضغط عليه يعرض التفاصيل وزرًا لفتح التطبيق.
+- **Auto:** hands control back to the Mac.
+- **Custom:** opens a dialog with two choices:
+  - **Constant RPM value:** a fixed speed between the fans' minimum and maximum.
+  - **Sensor-based value:** three temperatures:
+    - **Low:** below it the fans stay at minimum speed.
+    - **Medium:** above it the fans start speeding up.
+    - **High:** at it the fans run at full speed.
+- **Language:** from the menu button (☰) at the top of the window: System default, English or العربية.
+  The change is immediate, and the indicator follows within seconds.
+- **Indicator:** click it for the details and a button that opens the app.
 
-التحكم يشمل كل المراوح معًا، والوضع المبني على الحرارة يعتمد على حرارة المعالج.
+Control applies to all fans together, and the temperature-based mode uses the CPU temperature.
 
-اختيار درجات أقل من حرارة الجهاز وهو مرتاح يجعل المراوح قريبة من أقصى سرعة طوال الوقت. القيم الابتدائية
-(60 / 69 / 86) توازن بين الهدوء والتبريد.
+Choosing temperatures below what the computer runs at when idle keeps the fans near full speed all the time.
+The starting values (60 / 69 / 86) balance quietness and cooling.
 
-## الإزالة
+## Uninstall
 
-من داخل مجلد المشروع:
+From inside the project folder:
 
 ```bash
 sudo bash uninstall.sh
 ```
 
-أو مباشرة من أي مكان:
+Or directly, from anywhere:
 
 ```bash
 sudo apt remove mac-fan-control
 ```
 
-الإزالة تعيد المراوح للتحكم التلقائي وتوقف خدمات التطبيق وتعيد إعداد mbpfan الأصلي.
-لحذف الإعدادات المحفوظة أيضًا: `sudo bash uninstall.sh --purge`.
-ولإزالة mbpfan الذي ثُبّت كمتطلب: `sudo apt autoremove`.
+Uninstalling hands the fans back to the Mac, stops the app's services and restores the original mbpfan configuration.
+To also delete the saved settings: `sudo bash uninstall.sh --purge`.
+To remove mbpfan, which was installed as a dependency: `sudo apt autoremove`.
 
-## كيف يعمل
+## How it works
 
-| الجزء | المسار بعد التثبيت | الدور |
+| Part | Path after install | Role |
 |---|---|---|
-| التطبيق | `/usr/bin/macfan-control` | الواجهة (GTK 4 و libadwaita)، تعمل بصلاحيات المستخدم العادي |
-| المؤشر | `/usr/bin/macfan-indicator` | مؤشر الشريط العلوي، يبدأ تلقائيًا مع تسجيل الدخول |
-| أداة التحكم | `/usr/sbin/macfan-helper` | الجزء الوحيد الذي يعمل بصلاحيات المدير؛ يغيّر وضع المراوح |
-| خدمة السرعة الثابتة | `/usr/sbin/macfan-fixed` | تثبّت السرعة المختارة وتطبق حماية 90 °م |
-| mbpfan | حزمة من مستودعات النظام | ينفّذ وضع "حسب الحرارة" |
-| الحالة المحفوظة | `/etc/macfan-control.json` | الوضع الحالي |
-| لغة المستخدم | `~/.config/mac-fan-control/config.json` | اختيار اللغة |
+| App | `/usr/bin/macfan-control` | The interface (GTK 4 and libadwaita); runs as a normal user |
+| Indicator | `/usr/bin/macfan-indicator` | Top bar indicator; starts automatically at login |
+| Helper | `/usr/sbin/macfan-helper` | The only part that runs as root; changes the fan mode |
+| Constant speed service | `/usr/sbin/macfan-fixed` | Holds the chosen speed and applies the 90 °C protection |
+| mbpfan | Package from the system repositories | Carries out the temperature-based mode |
+| Saved state | `/etc/macfan-control.json` | The current mode |
+| User language | `~/.config/mac-fan-control/config.json` | The language choice |
 
-القراءة (السرعات والحرارة) تتم مباشرة من ملفات النظام في `/sys` بدون أي صلاحيات.
+Reading (speeds and temperatures) is done straight from the system files under `/sys`, with no privileges.
 
-### الصلاحيات
+### Permissions
 
-تغيير وضع المراوح لا يطلب كلمة مرور من المستخدم الجالس على الجهاز. هذا مقصود ومحدود:
+Changing the fan mode does not ask the person sitting at the computer for a password. This is deliberate and limited:
 
-- الإذن يخص أداة واحدة فقط (`macfan-helper`) عبر polkit.
-- الأداة تقبل أربعة أوامر لا غير (تلقائي، سرعة ثابتة، حسب الحرارة، إعادة تطبيق المحفوظ)، وتتحقق من كل قيمة
-  وتحصرها ضمن حدود المراوح نفسها. لا يمكن إيقاف المراوح عبرها.
-- الجلسات غير النشطة والدخول عن بعد يُطلب منها التحقق كمدير.
+- The permission covers a single tool (`macfan-helper`) through polkit.
+- The tool accepts four commands only (auto, constant speed, temperature-based, re-apply the saved mode), validates
+  every value and clamps it to the fans' own limits. The fans cannot be stopped through it.
+- Inactive sessions and remote logins are asked to authenticate as an administrator.
 
-## بناء الحزمة من المصدر
+## Build the package from source
 
-على Ubuntu أو Debian، من داخل مجلد المشروع:
+On Ubuntu or Debian, from inside the project folder:
 
 ```bash
 bash build-deb.sh
 ```
 
-الناتج في `dist/`. رقم الإصدار في ملف `VERSION`.
-سكربت البناء يرفض أي ملف لا يُترجم أو فيه نهايات أسطر ويندوز.
+The result is in `dist/`. The version number is in the `VERSION` file.
+The build script refuses any file that does not compile or that has Windows line endings.
 
-## هيكل المشروع
+## Project layout
 
 ```
-src/        التطبيق، المؤشر، أداة التحكم، خدمة السرعة الثابتة، والملف المشترك (القراءة والترجمة)
-data/       ملف الخدمة، إذن polkit، مشغّلات سطح المكتب، الأيقونة
-debian/     بيانات الحزمة وسكربتات ما قبل وبعد التثبيت والإزالة
-docs/       صور الشاشة
-dist/       الحزمة الجاهزة
-build-deb.sh    بناء الحزمة
-install.sh      التثبيت
-uninstall.sh    الإزالة
-COMPATIBILITY.md    قائمة التوافق
-LICENSE             ترخيص MIT
+src/        the app, the indicator, the helper, the constant speed service, and the shared module (reading and translation)
+data/       service file, polkit permission, desktop launchers, icon
+debian/     package metadata and the pre/post install and removal scripts
+docs/       screenshots
+dist/       the ready-made package
+build-deb.sh        builds the package
+install.sh          installs
+uninstall.sh        uninstalls
+COMPATIBILITY.md    compatibility list (COMPATIBILITY.ar.md in Arabic)
+README.md           this page (README.ar.md in Arabic)
+LICENSE             MIT license
 ```
 
-## حل المشاكل
+## Troubleshooting
 
-- **"No Mac fans found" عند فتح التطبيق:** تعريف `applesmc` غير محمّل. جرّب `sudo modprobe applesmc`. إذا فشل فالجهاز غير مدعوم.
-- **المؤشر لا يظهر:** سجّل الخروج والدخول. على GNOME غير Ubuntu ثبّت إضافة "AppIndicator and KStatusNotifierItem Support".
-- **المؤشر يختفي عند قفل الشاشة:** طبيعي، ويعود عند فتح القفل.
-- **المراوح لا تتغير في وضع "حسب الحرارة":** تأكد أن الخدمة تعمل: `systemctl status mbpfan`.
-- **للرجوع فورًا للوضع الآمن:** `sudo macfan-helper auto`.
+- **"No Mac fans found" when opening the app:** the `applesmc` driver is not loaded. Try `sudo modprobe applesmc`. If that fails, the computer is not supported.
+- **The indicator does not appear:** log out and back in. On GNOME outside Ubuntu, install the "AppIndicator and KStatusNotifierItem Support" extension.
+- **The indicator disappears when the screen is locked:** that is normal; it returns when you unlock.
+- **The fans do not change in the temperature-based mode:** check that the service is running: `systemctl status mbpfan`.
+- **To go straight back to the safe mode:** `sudo macfan-helper auto`.
 
-## المطوّر
+## Developer
 
-**أمجد السليماني** (Amjad Alsulaimani)
+**Amjad Alsulaimani** (أمجد السليماني)
 
-المشروع متاح لأي شخص يريد الاستفادة منه: استخدامه، أو التعديل عليه ليناسب جهازه، أو البناء عليه.
+The project is open to anyone who wants to benefit from it: use it, adapt it to your own computer, or build on it.
 
-## الترخيص
+## License
 
-المشروع مرخّص بترخيص [MIT](LICENSE): يحق لأي شخص استخدامه ونسخه وتعديله وتوزيعه مجانًا،
-بشرط إبقاء نص الترخيص واسم صاحب الحقوق، وبدون أي ضمان.
+Licensed under the [MIT license](LICENSE): anyone may use, copy, modify and distribute it free of charge,
+provided the license text and the copyright holder's name are kept, and with no warranty.
 
-## إخلاء المسؤولية
+## Disclaimer
 
-- التطبيق يعمل بشكل صحيح على جهاز المطوّر (MacBook Pro منتصف 2012، `MacBookPro9,1`، Ubuntu 26.04)، وهو الجهاز الوحيد الذي جُرّب عليه فعليًا.
-- قد يحتاج تعديلًا ليعمل على أجهزة أخرى، حتى المذكورة في [قائمة التوافق](COMPATIBILITY.md) كـ "متوقع".
-- التطبيق مقدَّم كما هو، بدون أي ضمان. المطوّر غير مسؤول عن أي ضرر أو خلل أو نتيجة تنتج عن استخدامه. استخدامه على مسؤولية المستخدم بالكامل.
-- التحكم بالمراوح يؤثر على حرارة الجهاز. سرعة منخفضة ثابتة مع حمل عالٍ ترفع الحرارة؛ حماية 90 °م موجودة كخط أخير وليست بديلًا عن اختيار معقول.
-- المشروع مستقل، وغير تابع لـ Apple ولا لتطبيق Macs Fan Control (CrystalIDEA).
+- The app works correctly on the developer's computer (MacBook Pro Mid 2012, `MacBookPro9,1`, Ubuntu 26.04), the only computer it has actually been tested on.
+- It may need changes to work on other computers, including those listed as "expected" in the [compatibility list](COMPATIBILITY.md).
+- The app is provided as is, with no warranty of any kind. The developer is not responsible for any damage, fault or outcome that results from using it. You use it entirely at your own risk.
+- Fan control affects the computer's temperature. A low constant speed under heavy load raises the temperature; the 90 °C protection is a last line of defence, not a substitute for a sensible choice.
+- This is an independent project, not affiliated with Apple or with the Macs Fan Control app (CrystalIDEA).

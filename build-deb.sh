@@ -28,7 +28,9 @@ put 0644 data/macfan-control.desktop      usr/share/applications/macfan-control.
 put 0644 data/macfan-indicator.desktop    etc/xdg/autostart/macfan-indicator.desktop
 put 0644 data/macfan-control.svg          usr/share/icons/hicolor/scalable/apps/macfan-control.svg
 put 0644 README.md                        usr/share/doc/mac-fan-control/README.md
+put 0644 README.ar.md                     usr/share/doc/mac-fan-control/README.ar.md
 put 0644 COMPATIBILITY.md                 usr/share/doc/mac-fan-control/COMPATIBILITY.md
+put 0644 COMPATIBILITY.ar.md              usr/share/doc/mac-fan-control/COMPATIBILITY.ar.md
 put 0644 LICENSE                          usr/share/doc/mac-fan-control/copyright
 
 # One version number everywhere
